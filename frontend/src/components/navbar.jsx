@@ -77,18 +77,20 @@ export default function Navbar() {
             Profil
           </Link>
 
+          {/* Tombol Logout - Selalu Tampil */}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={`rounded-full bg-[#298477] px-4 py-2 text-sm font-semibold text-white transition-all duration-200 hover:bg-[#206d62] active:scale-95 ${isLearningPage ? "ml-auto" : "ml-5"
+              }`}
+          >
+            Logout
+          </button>
+
         </div>
       )}
 
-      {/* Tombol Logout - Selalu Tampil */}
-      <button
-        type="button"
-        onClick={handleLogout}
-        className={`rounded-full bg-[#298477] px-4 py-2 text-sm font-semibold text-white transition-all duration-200 hover:bg-[#206d62] active:scale-95 ${isLearningPage ? "ml-auto" : "ml-5"
-          }`}
-      >
-        Logout
-      </button>
+
 
     </nav>
   );

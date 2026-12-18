@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 // =====================================
@@ -71,6 +71,7 @@ const materiList = [
 export default function Materi() {
   const [showAll, setShowAll] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0); // Index kartu / tombol Semua
 
   const navigate = useNavigate();
   const mainRef = useRef(null);
@@ -86,7 +87,13 @@ export default function Materi() {
   // Tampilan awal 3 gambar
   const displayedMateri = showAll ? filteredMateri : materiList.slice(0, 3);
 
-  // =====================================
+  // Index khusus untuk tombol "Semua" (hanya ada saat !showAll)
+  const semuaIndex = displayedMateri.length;
+  const totalItems = showAll
+    ? displayedMateri.length
+    : displayedMateri.length + 1;
+
+  // Reset activeIndex saat filter atau tampilan berubah
   // TOMBOL SEMUA
   // =====================================
 
@@ -105,24 +112,79 @@ export default function Materi() {
 
   const handleBack = () => {
     if (showAll) {
-      // Kembali ke tampilan awal (3 gambar)
       setShowAll(false);
       setSearchTerm("");
 
-      // Scroll kembali ke atas
       mainRef.current?.scrollTo({
         top: 0,
         behavior: "smooth",
       });
     } else {
-      // Jika sudah tampilan awal, kembali ke Beranda
       navigate("/beranda");
     }
   };
 
   // =====================================
-  // TAMPILAN
+  // NAVIGASI KEYBOARD
   // =====================================
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const isTyping =
+        e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA";
+
+      if (e.key === "Backspace" && !isTyping) {
+        e.preventDefault();
+        handleBack();
+        return;
+      }
+
+      if (totalItems === 0) return;
+
+      // Hitung jumlah kolom saat mode "Semua" (sesuai Tailwind: grid-cols-2 min-[420px]:grid-cols-4)
+      const cols = window.innerWidth >= 420 ? 4 : 2;
+
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev + 1) % totalItems);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev - 1 + totalItems) % totalItems);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!showAll) {
+          setActiveIndex(semuaIndex); // Lompat ke tombol "Semua"
+        } else {
+          // Turun 1 baris sesuai jumlah kolom
+          setActiveIndex((prev) =>
+            prev + cols < displayedMateri.length ? prev + cols : prev,
+          );
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!showAll && activeIndex === semuaIndex) {
+          setActiveIndex(0); // Kembali ke kartu pertama
+        } else if (showAll) {
+          // Naik 1 baris sesuai jumlah kolom
+          setActiveIndex((prev) => (prev - cols >= 0 ? prev - cols : prev));
+        }
+      } else if (e.key === "Enter" && !isTyping) {
+        if (!showAll && activeIndex === semuaIndex) {
+          handleShowAll();
+        } else {
+          const selected = displayedMateri[activeIndex];
+          if (selected) {
+            navigate(`/detail-materi?materi=${selected.slug}`);
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  },);
 
   return (
     <div
@@ -207,20 +269,31 @@ export default function Materi() {
               showAll ? "grid-cols-2 min-[420px]:grid-cols-4" : "grid-cols-3"
             }`}
           >
-            {displayedMateri.map((item) => (
-              <Link
-                key={item.id}
-                to={`/detail-materi?materi=${item.slug}`}
-                className="group relative aspect-[1.15/1] min-w-0 overflow-hidden rounded-xl border border-[#d4d4c9] bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md"
-              >
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                />
-              </Link>
-            ))}
+            {displayedMateri.map((item, index) => {
+              const isActive = activeIndex === index;
+
+              return (
+                <Link
+                  key={item.id}
+                  to={`/detail-materi?materi=${item.slug}`}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  className={`group relative aspect-[1.15/1] min-w-0 overflow-hidden rounded-xl border bg-white shadow-sm transition duration-200 ${
+                    isActive
+                      ? "-translate-y-1 border-[#278477] shadow-md ring-2 ring-[#278477]"
+                      : "border-[#d4d4c9] hover:-translate-y-1 hover:shadow-md"
+                  }`}
+                >
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    loading="lazy"
+                    className={`h-full w-full object-cover transition duration-300 ${
+                      isActive ? "scale-105" : "group-hover:scale-105"
+                    }`}
+                  />
+                </Link>
+              );
+            })}
           </section>
 
           {/* ================================= */}
@@ -240,7 +313,7 @@ export default function Materi() {
           )}
 
           {/* ================================= */}
-          {/* TOMBOL SEMUA / TAMPILKAN SEDIKIT */}
+          {/* TOMBOL SEMUA */}
           {/* ================================= */}
 
           {!showAll && (
@@ -248,7 +321,12 @@ export default function Materi() {
               <button
                 type="button"
                 onClick={handleShowAll}
-                className="flex min-w-37.5 items-center justify-center rounded-full bg-[#278477] px-5 py-2.5 text-[12px] font-medium text-white shadow-md transition duration-200 hover:bg-[#1c6b60] active:scale-95"
+                onMouseEnter={() => setActiveIndex(semuaIndex)}
+                className={`flex min-w-37.5 items-center justify-center rounded-full px-5 py-2.5 text-[12px] font-medium text-white shadow-md transition duration-200 active:scale-95 ${
+                  activeIndex === semuaIndex
+                    ? "scale-105 bg-[#1c6b60] ring-2 ring-[#174d45] ring-offset-2"
+                    : "bg-[#278477] hover:bg-[#1c6b60]"
+                }`}
               >
                 Semua
               </button>

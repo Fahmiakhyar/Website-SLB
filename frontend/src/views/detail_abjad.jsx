@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 
 const videoUrls = {
   A: "https://res.cloudinary.com/yzlryyr3/video/upload/v1795337688/A.mp4",
@@ -40,6 +41,7 @@ const abjadList = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 // =====================================
 
 export default function DetailAbjad() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Mengambil huruf dari URL
@@ -75,6 +77,39 @@ export default function DetailAbjad() {
       huruf: abjadList[nextIndex],
     });
   };
+
+  // =====================================
+  // NAVIGASI KEYBOARD
+  // =====================================
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        navigate("/abjad");
+        return;
+      }
+
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        handlePrevious();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        handleNext();
+      } else if (e.key.length === 1) {
+        // Shortcut langsung tekan huruf A-Z di keyboard
+        const letter = e.key.toUpperCase();
+        if (abjadList.includes(letter)) {
+          setSearchParams({ huruf: letter });
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, );
 
   // =====================================
   // TAMPILAN

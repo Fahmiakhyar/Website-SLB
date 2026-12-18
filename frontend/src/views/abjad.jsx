@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 // =====================================
 // DATA GAMBAR ABJAD A-Z
@@ -51,17 +51,23 @@ const abjadList = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 // =====================================
 
 export default function Abjad() {
+  const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Jumlah huruf setiap halaman
+  // State navigasi keyboard
+  const [activeIndex, setActiveIndex] = useState(0); // Index huruf di halaman aktif
+  const [focusArea, setFocusArea] = useState("grid"); // "grid" atau "pagination"
+  const [focusedPage, setFocusedPage] = useState(1); // Tombol pagination yang disorot
+
+  // Jumlah huruf setiap halaman dan kolom grid
   const itemsPerPage = 12;
+  const cols = 6;
 
   // Total halaman
   const totalPages = Math.ceil(abjadList.length / itemsPerPage);
 
   // Mengambil data berdasarkan halaman
   const startIndex = (currentPage - 1) * itemsPerPage;
-
   const displayedAbjad = abjadList.slice(startIndex, startIndex + itemsPerPage);
 
   // Mempertahankan jumlah slot grid sebanyak 12
@@ -74,11 +80,104 @@ export default function Abjad() {
   // FUNGSI PAGINATION
   // =====================================
 
-  const handlePageChange = (page) => {
+  const handlePageChange = (page, nextActiveIndex = 0) => {
     if (page >= 1 && page <= totalPages) {
       setCurrentPage(page);
+      setFocusedPage(page);
+      setActiveIndex(nextActiveIndex);
     }
   };
+
+  // =====================================
+  // NAVIGASI KEYBOARD
+  // =====================================
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Kembali ke Beranda dengan Backspace
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        navigate("/beranda");
+        return;
+      }
+
+      // Saat fokus di area Pagination
+      if (focusArea === "pagination") {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setFocusedPage((prev) => (prev < totalPages ? prev + 1 : 1));
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setFocusedPage((prev) => (prev > 1 ? prev - 1 : totalPages));
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          setFocusArea("grid");
+          // Pastikan activeIndex tidak melebihi jumlah huruf di halaman ini
+          setActiveIndex((prev) => Math.min(prev, displayedAbjad.length - 1));
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          handlePageChange(focusedPage, 0);
+          setFocusArea("grid");
+        }
+        return;
+      }
+
+      // Saat fokus di area Grid Abjad
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (activeIndex < displayedAbjad.length - 1) {
+          setActiveIndex((prev) => prev + 1);
+        } else if (currentPage < totalPages) {
+          handlePageChange(currentPage + 1, 0); // Pindah ke halaman berikutnya
+        } else {
+          handlePageChange(1, 0); // Kembali ke halaman 1 huruf A
+        }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (activeIndex > 0) {
+          setActiveIndex((prev) => prev - 1);
+        } else if (currentPage > 1) {
+          const prevStart = (currentPage - 2) * itemsPerPage;
+          const prevCount = abjadList.slice(
+            prevStart,
+            prevStart + itemsPerPage,
+          ).length;
+          handlePageChange(currentPage - 1, prevCount - 1); // Ke huruf terakhir di halaman sebelumnya
+        } else {
+          const lastStart = (totalPages - 1) * itemsPerPage;
+          const lastCount = abjadList.slice(
+            lastStart,
+            lastStart + itemsPerPage,
+          ).length;
+          handlePageChange(totalPages, lastCount - 1); // Ke huruf Z
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (activeIndex + cols < displayedAbjad.length) {
+          setActiveIndex((prev) => prev + cols); // Turun 1 baris
+        } else {
+          setFocusArea("pagination"); // Pindah ke tombol pagination
+          setFocusedPage(currentPage);
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (activeIndex - cols >= 0) {
+          setActiveIndex((prev) => prev - cols); // Naik 1 baris
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const selected = displayedAbjad[activeIndex];
+        if (selected) {
+          navigate(`/detail-abjad?huruf=${selected.letter}`);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  },);
 
   // =====================================
   // TAMPILAN
@@ -120,20 +219,34 @@ export default function Abjad() {
         {/* ================================= */}
 
         <section className="grid grid-cols-6 gap-x-1.5 gap-y-2 sm:gap-x-3 sm:gap-y-3">
-          {gridAbjad.map((item, index) =>
-            item ? (
+          {gridAbjad.map((item, index) => {
+            const isActive = focusArea === "grid" && activeIndex === index;
+
+            return item ? (
               <Link
                 key={item.id}
                 to={`/detail-abjad?huruf=${item.letter}`}
+                onMouseEnter={() => {
+                  setFocusArea("grid");
+                  setActiveIndex(index);
+                }}
                 className="group flex min-w-0 flex-col items-center gap-1"
               >
                 {/* GAMBAR ISYARAT */}
-                <div className="flex aspect-[1.35/1] w-full items-center justify-center overflow-hidden rounded-[11px] border border-[#a4a99e] bg-white shadow-sm transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md">
+                <div
+                  className={`flex aspect-[1.35/1] w-full items-center justify-center overflow-hidden rounded-[11px] border bg-white shadow-sm transition duration-200 ${
+                    isActive
+                      ? "-translate-y-0.5 border-[#278477] shadow-md ring-2 ring-[#278477]"
+                      : "border-[#a4a99e] group-hover:-translate-y-0.5 group-hover:shadow-md"
+                  }`}
+                >
                   <img
                     src={item.image}
                     alt={`Isyarat huruf ${item.letter}`}
                     loading="lazy"
-                    className="h-full w-full object-contain p-1 transition duration-200 group-hover:scale-105"
+                    className={`h-full w-full object-contain p-1 transition duration-200 ${
+                      isActive ? "scale-105" : "group-hover:scale-105"
+                    }`}
                   />
                 </div>
 
@@ -151,12 +264,10 @@ export default function Abjad() {
               >
                 <div className="aspect-[1.35/1] w-full rounded-[11px]" />
 
-                <span className="h-5 min-w-7.5 sm:h-6 sm:min-w-9">
-                  &nbsp;
-                </span>
+                <span className="h-5 min-w-7.5 sm:h-6 sm:min-w-9">&nbsp;</span>
               </div>
-            ),
-          )}
+            );
+          })}
         </section>
 
         {/* ================================= */}
@@ -168,22 +279,38 @@ export default function Abjad() {
           className="mt-3 flex items-center justify-center gap-1.5 sm:mt-5"
         >
           {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-            (page) => (
-              <button
-                key={page}
-                type="button"
-                onClick={() => handlePageChange(page)}
-                aria-label={`Halaman ${page}`}
-                aria-current={currentPage === page ? "page" : undefined}
-                className={`flex h-6 w-8 items-center justify-center rounded-full border text-[9px] font-medium transition duration-200 active:scale-95 sm:h-9 sm:w-10 sm:text-sm ${
-                  currentPage === page
-                    ? "border-[#278477] bg-[#278477] text-white"
-                    : "border-[#278477] bg-transparent text-[#278477] hover:bg-[#e3f0eb]"
-                }`}
-              >
-                {page}
-              </button>
-            ),
+            (page) => {
+              const isPageFocused =
+                focusArea === "pagination" && focusedPage === page;
+
+              return (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => {
+                    handlePageChange(page, 0);
+                    setFocusArea("grid");
+                  }}
+                  onMouseEnter={() => {
+                    setFocusArea("pagination");
+                    setFocusedPage(page);
+                  }}
+                  aria-label={`Halaman ${page}`}
+                  aria-current={currentPage === page ? "page" : undefined}
+                  className={`flex h-6 w-8 items-center justify-center rounded-full border text-[9px] font-medium transition duration-200 active:scale-95 sm:h-9 sm:w-10 sm:text-sm ${
+                    currentPage === page
+                      ? "border-[#278477] bg-[#278477] text-white"
+                      : "border-[#278477] bg-transparent text-[#278477] hover:bg-[#e3f0eb]"
+                  } ${
+                    isPageFocused
+                      ? "scale-110 ring-2 ring-[#174d45] ring-offset-2"
+                      : ""
+                  }`}
+                >
+                  {page}
+                </button>
+              );
+            },
           )}
         </nav>
       </main>
